@@ -1,8 +1,10 @@
 import streamlit as st
 import os
 import sys
+import json
 from typing import List, Dict, Optional
 import time
+from datetime import datetime
 
 # Add the current directory to Python path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -79,6 +81,104 @@ st.markdown("""
         transform: translateY(-2px);
         box-shadow: 0 4px 8px rgba(0,0,0,0.2);
     }
+    
+    /* Chat-specific styling */
+    .chat-container {
+        max-height: 600px;
+        overflow-y: auto;
+        padding: 1rem;
+        background-color: #1a1a1a;
+        border-radius: 10px;
+        margin-bottom: 1rem;
+        min-height: 0;
+    }
+    
+    .chat-message {
+        margin-bottom: 1rem;
+        padding: 0.75rem;
+        border-radius: 15px;
+        max-width: 80%;
+        word-wrap: break-word;
+    }
+    
+    .user-message {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        margin-left: auto;
+        text-align: right;
+    }
+    
+    .assistant-message {
+        background-color: white;
+        border: 1px solid #e0e0e0;
+        margin-right: auto;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        color: #333333;
+    }
+    
+    .chat-metadata {
+        font-size: 0.8rem;
+        color: #555555;
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid #eee;
+        font-weight: 500;
+    }
+    
+
+    
+    /* Scrollbar styling for chat */
+    .chat-container::-webkit-scrollbar {
+        width: 6px;
+    }
+    
+    .chat-container::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 3px;
+    }
+    
+    .chat-container::-webkit-scrollbar-thumb {
+        background: #c1c1c1;
+        border-radius: 3px;
+    }
+    
+    .chat-container::-webkit-scrollbar-thumb:hover {
+        background: #a8a8a8;
+    }
+    
+    /* Chat session button styling */
+    .stButton > button {
+        text-align: left !important;
+        line-height: 1.3 !important;
+        padding: 0.75rem 1rem !important;
+        font-size: 0.9rem !important;
+    }
+    
+    .chat-session-button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+        margin-bottom: 0.5rem;
+        text-align: left;
+        line-height: 1.3;
+        font-size: 0.9rem;
+        width: 100%;
+        cursor: pointer;
+        transition: transform 0.2s ease;
+    }
+    
+    .chat-session-button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .chat-session-date {
+        font-size: 0.7rem;
+        color: #888888;
+        margin-top: 0.25rem;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -115,14 +215,14 @@ def main():
             st.error("❌ Ollama Not Connected")
             st.info("Please start Ollama and pull a model")
     
-    # Main content
-    tab1, tab2, tab3 = st.tabs(["🌐 Scrape Website", "🤔 Ask Questions", "📊 System Info"])
+    # Main content - Chat first, then other tabs
+    tab1, tab2, tab3 = st.tabs(["💬 Chat", "🌐 Scrape Website", "📊 System Info"])
     
     with tab1:
-        scrape_website_tab()
+        ask_questions_tab()
     
     with tab2:
-        ask_questions_tab()
+        scrape_website_tab()
     
     with tab3:
         system_info_tab()
@@ -227,7 +327,10 @@ def scrape_website_tab():
 
 def ask_questions_tab():
     """Tab for asking questions about scraped content."""
-    st.markdown("## 🤔 Ask Questions")
+    st.markdown("## 💬 Chat with Your Website")
+    
+    # Initialize chat sessions from persistent storage
+    initialize_chat_sessions()
     
     # Get available domains
     domains = get_available_domains()
@@ -236,17 +339,86 @@ def ask_questions_tab():
         st.warning("⚠️ No scraped websites found. Please scrape a website first!")
         return
     
-    # Domain selection
-    selected_domain = st.selectbox("Select Website", domains)
+    # Create two columns: sidebar for chat sessions and main chat area
+    col1, col2 = st.columns([1, 3])
     
-    # Question input
-    question = st.text_input("Your Question", placeholder="What is this website about?")
-    
-    if st.button("🤖 Get Answer", disabled=not question):
-        if not question:
-            st.warning("Please enter a question")
-            return
+    with col1:
+        st.markdown("### 📚 Chat Sessions")
         
+        # New chat button
+        if st.button("➕ New Chat", use_container_width=True):
+            create_new_chat_session()
+        
+        # List existing chat sessions
+        if st.session_state.chat_sessions:
+            st.markdown("**Previous Chats:**")
+            
+            # Sort sessions by last updated (most recent first)
+            sorted_sessions = sorted(
+                st.session_state.chat_sessions.items(), 
+                key=lambda x: x[1].get('last_updated', 0), 
+                reverse=True
+            )
+            
+            for session_id, session_data in sorted_sessions:
+                session_name = session_data.get('name', f"Chat {session_id[:8]}")
+                domain = session_data.get('domain', 'Unknown')
+                message_count = len(session_data.get('messages', []))
+                created_date = session_data.get('created_date', 'Unknown date')
+                
+                # Create a button for each session with better formatting
+                button_text = f"💬 {session_name}\n🌐 {domain}\n\n📅 {created_date}"
+                
+                if st.button(button_text, 
+                           key=f"session_{session_id}", 
+                           use_container_width=True):
+                    load_chat_session(session_id)
+        else:
+            st.info("No previous chats")
+    
+    with col2:
+        # Domain selection
+        selected_domain = st.selectbox("Select Website", domains, key="domain_selector")
+        
+        # Current session info and controls
+        if st.session_state.current_session_id:
+            current_session = st.session_state.chat_sessions.get(st.session_state.current_session_id, {})
+            session_name = current_session.get('name', f"Chat {st.session_state.current_session_id[:8]}")
+            
+            col1, col2, col3 = st.columns([2, 1, 1])
+            with col1:
+                st.caption(f"📝 Current: {session_name}")
+            with col2:
+                if st.button("🗑️ Clear", help="Clear current chat"):
+                    clear_current_chat()
+            with col3:
+                if st.button("💾 Save", help="Save current chat"):
+                    save_current_chat()
+        else:
+            col1, col2 = st.columns([3, 1])
+            with col2:
+                if st.button("💾 Save Chat", help="Save current chat"):
+                    save_current_chat()
+        
+        # Display chat history
+        display_chat_history(selected_domain)
+    
+    # Question input at the bottom with better styling
+    st.markdown('<div class="chat-input-container">', unsafe_allow_html=True)
+    with st.form("chat_form", clear_on_submit=True):
+        col1, col2 = st.columns([4, 1])
+        with col1:
+            question = st.text_input(
+                "Ask a question...", 
+                placeholder="What is this website about?", 
+                key="question_input",
+                help="Ask any question about the selected website"
+            )
+        with col2:
+            submitted = st.form_submit_button("Send 💬", use_container_width=True)
+    st.markdown('</div>', unsafe_allow_html=True)
+    
+    if submitted and question:
         try:
             with st.spinner("🤔 Processing your question..."):
                 # Initialize embedding manager
@@ -258,44 +430,225 @@ def ask_questions_tab():
                 # Get answer
                 result = rag_pipeline.answer_question(question)
             
-            # Display answer
-            st.markdown("### 🤖 Answer")
-            st.write(result['answer'])
+            # Add to chat history
+            chat_entry = {
+                'question': question,
+                'answer': result['answer'],
+                'confidence': result['confidence'],
+                'model_used': result.get('model_used', 'Unknown'),
+                'context_chunks': len(result.get('context_used', [])),
+                'context_used': result.get('context_used', []),
+                'timestamp': time.time()
+            }
+            st.session_state.chat_history.append(chat_entry)
             
-            # Display metadata
-            col1, col2, col3 = st.columns(3)
-            with col1:
-                confidence_color = {
-                    'high': '🟢',
-                    'medium': '🟡', 
-                    'low': '🔴',
-                    'error': '❌',
-                    'none': '⚪'
-                }.get(result['confidence'], '⚪')
-                st.metric("Confidence", f"{confidence_color} {result['confidence'].title()}")
+            # Auto-save to current session if it exists
+            if st.session_state.current_session_id:
+                save_current_chat()
             
-            with col2:
-                st.metric("Model Used", result.get('model_used', 'Unknown'))
-            
-            with col3:
-                context_count = len(result.get('context_used', []))
-                st.metric("Context Chunks", context_count)
-            
-            # Show context chunks if available
-            if result.get('context_used'):
-                with st.expander("📄 View Context Chunks Used"):
-                    context_text = format_chunks_for_display([chunk['content'] for chunk in result['context_used']])
-                    st.markdown(context_text)
-                    
-                    # Show similarity scores
-                    st.markdown("### 📊 Similarity Scores")
-                    for i, chunk in enumerate(result['context_used'], 1):
-                        similarity = 1 - chunk['distance']  # Convert distance to similarity
-                        st.progress(similarity)
-                        st.caption(f"Chunk {i}: {similarity:.2%} similar")
+            # Rerun to show the new message
+            st.rerun()
         
         except Exception as e:
-            st.error(f"❌ Error: {str(e)}")
+            # Add error to chat history
+            error_entry = {
+                'question': question,
+                'answer': f"❌ Error: {str(e)}",
+                'confidence': 'error',
+                'model_used': 'Error',
+                'context_chunks': 0,
+                'context_used': [],
+                'timestamp': time.time()
+            }
+            st.session_state.chat_history.append(error_entry)
+            
+            # Auto-save to current session if it exists
+            if st.session_state.current_session_id:
+                save_current_chat()
+            
+            st.rerun()
+
+def display_chat_history(selected_domain):
+    """Display the chat history in a chat-like format."""
+    if not st.session_state.chat_history:
+        st.info("💬 Start a conversation by asking a question below!")
+        return
+    
+    # Create a scrollable chat container only when there are messages
+    st.markdown('<div class="chat-container">', unsafe_allow_html=True)
+    
+    for i, entry in enumerate(st.session_state.chat_history):
+        # User question
+        st.markdown(f'''
+        <div class="chat-message user-message">
+            <strong>You:</strong><br>
+            {entry['question']}
+        </div>
+        ''', unsafe_allow_html=True)
+        
+        # Bot answer
+        st.markdown(f'''
+        <div class="chat-message assistant-message">
+            <strong>🤖 Assistant:</strong><br>
+            {entry['answer']}
+            <div class="chat-metadata">
+                {get_confidence_emoji(entry['confidence'])} {entry['confidence'].title()} | 
+                🤖 {entry['model_used']} | 
+                📄 {entry['context_chunks']} chunks
+            </div>
+        </div>
+        ''', unsafe_allow_html=True)
+        
+        # Show context chunks if available and confidence is not high
+        if entry['context_used'] and entry['confidence'] != 'high':
+            with st.expander("📄 View Sources"):
+                context_text = format_chunks_for_display([chunk['content'] for chunk in entry['context_used']])
+                st.markdown(context_text)
+                
+                # Show similarity scores
+                st.markdown("### 📊 Similarity Scores")
+                for j, chunk in enumerate(entry['context_used'], 1):
+                    similarity = 1 - chunk['distance']  # Convert distance to similarity
+                    st.progress(similarity)
+                    st.caption(f"Chunk {j}: {similarity:.2%} similar")
+    
+    st.markdown('</div>', unsafe_allow_html=True)
+
+def get_confidence_emoji(confidence):
+    """Get emoji for confidence level."""
+    confidence_emojis = {
+        'high': '🟢',
+        'medium': '🟡', 
+        'low': '🔴',
+        'error': '❌',
+        'none': '⚪'
+    }
+    return confidence_emojis.get(confidence, '⚪')
+
+def get_chat_storage_path():
+    """Get the path for storing chat sessions."""
+    storage_dir = "./chat_sessions"
+    os.makedirs(storage_dir, exist_ok=True)
+    return os.path.join(storage_dir, "chat_sessions.json")
+
+def load_chat_sessions():
+    """Load chat sessions from persistent storage."""
+    storage_path = get_chat_storage_path()
+    if os.path.exists(storage_path):
+        try:
+            with open(storage_path, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError) as e:
+            st.error(f"Error loading chat sessions: {e}")
+            return {}
+    return {}
+
+def save_chat_sessions(sessions):
+    """Save chat sessions to persistent storage."""
+    storage_path = get_chat_storage_path()
+    try:
+        with open(storage_path, 'w', encoding='utf-8') as f:
+            json.dump(sessions, f, indent=2, ensure_ascii=False)
+        return True
+    except IOError as e:
+        st.error(f"Error saving chat sessions: {e}")
+        return False
+
+def create_new_chat_session():
+    """Create a new chat session."""
+    import uuid
+    session_id = str(uuid.uuid4())
+    st.session_state.current_session_id = session_id
+    st.session_state.chat_history = []
+    st.rerun()
+
+def load_chat_session(session_id):
+    """Load an existing chat session."""
+    if session_id in st.session_state.chat_sessions:
+        session_data = st.session_state.chat_sessions[session_id]
+        st.session_state.current_session_id = session_id
+        st.session_state.chat_history = session_data.get('messages', [])
+        st.rerun()
+
+def save_current_chat():
+    """Save the current chat session to both session state and persistent storage."""
+    if st.session_state.current_session_id and st.session_state.chat_history:
+        # Generate a name based on the first question
+        first_question = st.session_state.chat_history[0]['question'] if st.session_state.chat_history else "New Chat"
+        session_name = first_question[:30] + "..." if len(first_question) > 30 else first_question
+        
+        # Get current domain
+        domains = get_available_domains()
+        current_domain = domains[0] if domains else "Unknown"
+        
+        session_data = {
+            'name': session_name,
+            'domain': current_domain,
+            'messages': st.session_state.chat_history.copy(),
+            'created_at': time.time(),
+            'last_updated': time.time(),
+            'created_date': datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+        
+        # Save to session state
+        st.session_state.chat_sessions[st.session_state.current_session_id] = session_data
+        
+        # Save to persistent storage
+        if save_chat_sessions(st.session_state.chat_sessions):
+            st.success("💾 Chat saved!")
+        else:
+            st.error("❌ Failed to save chat to storage")
+    else:
+        st.warning("No chat to save!")
+
+def clear_current_chat():
+    """Clear the current chat session."""
+    st.session_state.chat_history = []
+    st.rerun()
+
+def delete_chat_session(session_id):
+    """Delete a chat session from both session state and persistent storage."""
+    if session_id in st.session_state.chat_sessions:
+        # Remove from session state
+        del st.session_state.chat_sessions[session_id]
+        
+        # If this was the current session, clear it
+        if st.session_state.current_session_id == session_id:
+            st.session_state.current_session_id = None
+            st.session_state.chat_history = []
+        
+        # Save to persistent storage
+        save_chat_sessions(st.session_state.chat_sessions)
+        st.success("🗑️ Chat session deleted!")
+        st.rerun()
+
+def initialize_chat_sessions():
+    """Initialize chat sessions from persistent storage on app startup."""
+    if 'chat_sessions_loaded' not in st.session_state:
+        # Initialize all session state variables first
+        if 'chat_sessions' not in st.session_state:
+            st.session_state.chat_sessions = {}
+        if 'current_session_id' not in st.session_state:
+            st.session_state.current_session_id = None
+        if 'chat_history' not in st.session_state:
+            st.session_state.chat_history = []
+        
+        # Load from persistent storage
+        persistent_sessions = load_chat_sessions()
+        st.session_state.chat_sessions = persistent_sessions
+        st.session_state.chat_sessions_loaded = True
+        
+        # If no current session and we have saved sessions, load the most recent one
+        if not st.session_state.current_session_id and persistent_sessions:
+            # Sort by last_updated and get the most recent
+            sorted_sessions = sorted(
+                persistent_sessions.items(), 
+                key=lambda x: x[1].get('last_updated', 0), 
+                reverse=True
+            )
+            if sorted_sessions:
+                most_recent_id = sorted_sessions[0][0]
+                load_chat_session(most_recent_id)
 
 def system_info_tab():
     """Tab for displaying system information."""

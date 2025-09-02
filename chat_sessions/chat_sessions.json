@@ -1,0 +1,189 @@
+{
+  "ec987edd-c122-4dad-ab90-395e4d77e962": {
+    "name": "Explain the difference between...",
+    "domain": "nextjs_org",
+    "messages": [
+      {
+        "question": "Explain the difference between Static Site Generation (SSG), Server-Side Rendering (SSR), and Incremental Static Regeneration (ISR).",
+        "answer": "Here are the differences between Static Site Generation (SSG), Server-Side Rendering (SSR), and Incremental Static Regeneration (ISR):\n\n1. **Static Site Generation (SSG)**:\n\t* Generates full HTML pages at build time\n\t* Pages are static, not dependent on request-time data\n\t* No server-side rendering or dynamic updates\n2. **Server-Side Rendering (SSR)**:\n\t* Renders pages on the server for each user request\n\t* Dynamic content is generated on the server in response to a client request\n\t* May result in slower page loads due to server processing time\n3. **Incremental Static Regeneration (ISR)**:\n\t* Generates partial static HTML pages at build time\n\t* Only includes static components, not dynamic ones\n\t* Prerenders a static shell for a route and then revalidates the component on subsequent requests\n\nThese differences highlight distinct approaches to building and updating web applications.",
+        "confidence": "medium",
+        "model_used": "llama3.2:3b",
+        "context_chunks": 5,
+        "context_used": [
+          {
+            "content": "Incremental Static Regeneration) use the same shared cache. By default, this cache is stored to the filesystem (on disk) on your Next.js server. This works automatically when self-hosting using both the Pages and App Router. You can configure the Next.js cache location if you want to persist cached pages and data to durable storage, or share the cache across multiple containers or instances of your Next.js application. Automatic Caching Next.js sets the Cache-Control header of public, max-age31536000, immutable to truly immutable assets. It cannot be overridden. These immutable files contain a SHA-hash in the file name, so they can be safely cached indefinitely. For example, Static Image Imports. You can configure the TTL for images. Incremental Static Regeneration (ISR) sets the Cache-Control header of s-maxage: revalidate in getStaticProps, stale-while-revalidate. This revalidation time is defined in your getStaticProps function in seconds. If you set revalidate: false, it will",
+            "metadata": {
+              "chunk_id": "chunk_151_1754607712",
+              "chunk_index": 151,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.3444141745567322
+          },
+          {
+            "content": "PPR and how it works YouTube (10 minutes). How does Partial Prerendering work? To understand Partial Prerendering, it helps to be familiar with the rendering strategies available in Next.js. Static Rendering With Static Rendering, HTML is generated ahead of timeeither at build time or through revalidation. The result is cached and shared across users and requests. In Partial Prerendering, Next.js prerenders a static shell for a route. This can include the layout and any other components that dont depend on request-time data. Dynamic Rendering With Dynamic Rendering, HTML is generated at request time. This allows you to serve personalized content based on request-time data. A component becomes dynamic if it uses the following APIs: cookies headers connection draftMode searchParams prop unstable_noStore fetch with cache: no-store In Partial Prerendering, using these APIs throws a special React error that informs Next.js the component cannot be statically rendered, causing a build error.",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.35703086853027344
+          },
+          {
+            "content": "(RSC)? The RSC Payload is a compact binary representation of the rendered React Server Components tree. Its used by React on the client to update the browsers DOM. The RSC Payload contains: The rendered result of Server Components Placeholders for where Client Components should be rendered and references to their JavaScript files Any props passed from a Server Component to a Client Component On the client (first load) Then, on the client: HTML is used to immediately show a fast non-interactive preview of the route to the user. RSC Payload is used to reconcile the Client and Server Component trees. JavaScript is used to hydrate Client Components and make the application interactive. What is hydration? Hydration is Reacts process for attaching event handlers to the DOM, to make the static HTML interactive. Subsequent Navigations On subsequent navigations: The RSC Payload is prefetched and cached for instant navigation. Client Components are rendered entirely on the client, without the",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.37127041816711426
+          },
+          {
+            "content": "by default. On initial and subsequent navigations, the Server Component Payload is generated on the server before being sent to the client. There are two types of server rendering, based on when it happens: Static Rendering (or Prerendering) happens at build time or during revalidation and the result is cached. Dynamic Rendering happens at request time in response to a client request. The trade-off of server rendering is that the client must wait for the server to respond before the new route can be shown. Next.js addresses this delay by prefetching routes the user is likely to visit and performing client-side transitions. Good to know: HTML is also generated for the initial visit. Prefetching Prefetching is the process of loading a route in the background before the user navigates to it. This makes navigation between routes in your application feel instant, because by the time a user clicks on a link, the data to render the next route is already available client side. Next.js",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.38516753911972046
+          },
+          {
+            "content": "by default. On initial and subsequent navigations, the Server Component Payload is generated on the server before being sent to the client. There are two types of server rendering, based on when it happens: Static Rendering (or Prerendering) happens at build time or during revalidation and the result is cached. Dynamic Rendering happens at request time in response to a client request. The trade-off of server rendering is that the client must wait for the server to respond before the new route can be shown. Next.js addresses this delay by prefetching routes the user is likely to visit and performing client-side transitions. Good to know: HTML is also generated for the initial visit. Prefetching Prefetching is the process of loading a route in the background before the user navigates to it. This makes navigation between routes in your application feel instant, because by the time a user clicks on a link, the data to render the next route is already available client side. Next.js",
+            "metadata": {
+              "chunk_id": "chunk_481_1754607712",
+              "chunk_index": 481,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.38516753911972046
+          }
+        ],
+        "timestamp": 1756829537.4081047
+      },
+      {
+        "question": "How does Next.js handle caching for data fetching in the App Router?",
+        "answer": "Next.js handles caching for data fetching in the App Router using the following methods:\n\n* **Cache directive**: Next.js provides a `cache` directive that can be used to cache API responses. When set to a specific value, such as \"one hour\" or \"always\", it instructs the server to return cached results instead of refetching from the API.\n* **Hydrate**: The `hydrate` method is used to pre-render pages and cache their initial response.\n* **Composable caching**: Next.js provides composable caching that allows developers to create custom caching solutions for specific routes or components.\n\nNote: These methods are discussed in the Composable Caching with Next.js guide.",
+        "confidence": "high",
+        "model_used": "llama3.2:3b",
+        "context_chunks": 5,
+        "context_used": [
+          {
+            "content": "# App Router: Getting Started Next.js",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.21331113576889038
+          },
+          {
+            "content": "guide will cover how you can build APIs with Next.js, including setting up your project, understanding the App Router and Route Handlers, handling multiple HTTP methods, implementing dynamic routing, creating reusable middleware logic, and deciding when to spin up a dedicated API layer.Read MoreFebruary 26th, 20255Next.js 15.2Next.js 15.2 includes updates for debugging errors, metadata, Turbopack, and more: Redesigned error UI and improved stack traces Streaming metadata Turbopack performance improvements React View Transitions (experimental) Node.js Middleware (experimental) Read MoreJanuary 3rd, 2025Composable Caching with Next.jsWere working on a simple and powerful caching model for Next.js. In a previous post, we talked about our journey with caching and how weve arrived at the use cache directive.Read MoreDecember 10th, 2024Next.js 15.1Next.js 15.1 introduces core upgrades, new APIs, and improvements to the developer experience including: React 19 (stable) Improved Error",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.21999281644821167
+          },
+          {
+            "content": "# Building Your Application: Data Fetching Next.js",
+            "metadata": {
+              "chunk_id": "chunk_261_1754607712",
+              "chunk_index": 261,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.22218024730682373
+          },
+          {
+            "content": "about anything related to Next.js, youre always welcome to ask our community on GitHub Discussions, Discord, X (Twitter), and Reddit.Next StepsCreate your first application and learn the core Next.js features.Getting StartedLearn how to create full-stack web applications with the Next.js App Router.Was this helpful? supported.Send",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.2316839098930359
+          },
+          {
+            "content": "about anything related to Next.js, youre always welcome to ask our community on GitHub Discussions, Discord, X (Twitter), and Reddit.Next StepsCreate your first application and learn the core Next.js features.Getting StartedLearn how to create full-stack web applications with the Next.js App Router.Was this helpful? supported.Send",
+            "metadata": {
+              "chunk_id": "chunk_4_1754607712",
+              "chunk_index": 4,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.2316839098930359
+          }
+        ],
+        "timestamp": 1756829826.0536323
+      },
+      {
+        "question": "How does dynamic routing differ between pages/ and app/?",
+        "answer": "Dynamic routing differs between pages/ and app/ in the following ways:\n\n* **Pages/ uses the Pages Router**, which handles React versions installed in the project's package.json.\n* **App/ uses the App Router**, which uses React canary releases built-in, including stable React 19 changes and newer features validated in frameworks before a new React release.\n\nNo further differences were specified in the context.",
+        "confidence": "high",
+        "model_used": "llama3.2:3b",
+        "context_chunks": 5,
+        "context_used": [
+          {
+            "content": "pages directory to allow for incremental page-by-page migration. The app directory supports nested routes and layouts. Learn more. Use nested folders to define routes and a special page.js file to make a route segment publicly accessible. Learn more. Special file conventions are used to create UI for each route segment. The most common special files are page.js and layout.js. Use page.js to define UI unique to a route. Use layout.js to define UI that is shared across multiple routes. .js, .jsx, or .tsx file extensions can be used for special files. You can colocate other files inside the app directory such as components, styles, tests, and more. Learn more. Data fetching functions like getServerSideProps and getStaticProps have been replaced with a new API inside app. getStaticPaths has been replaced with generateStaticParams. pages_app.js and pages_document.js have been replaced with a single applayout.js root layout. Learn more. pages_error.js has been replaced with more granular",
+            "metadata": {
+              "chunk_id": "chunk_370_1754607712",
+              "chunk_index": 370,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.27916932106018066
+          },
+          {
+            "content": "designed to work simultaneously with the pages directory to allow for incremental page-by-page migration. The app directory supports nested routes and layouts. Learn more. Use nested folders to define routes and a special page.js file to make a route segment publicly accessible. Learn more. Special file conventions are used to create UI for each route segment. The most common special files are page.js and layout.js. Use page.js to define UI unique to a route. Use layout.js to define UI that is shared across multiple routes. .js, .jsx, or .tsx file extensions can be used for special files. You can colocate other files inside the app directory such as components, styles, tests, and more. Learn more. Data fetching functions like getServerSideProps and getStaticProps have been replaced with a new API inside app. getStaticPaths has been replaced with generateStaticParams. pages_app.js and pages_document.js have been replaced with a single applayout.js root layout. Learn more.",
+            "metadata": {
+              "chunk_id": "chunk_47_1754607712",
+              "chunk_index": 47,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.2819054126739502
+          },
+          {
+            "content": "on specific use cases, choose whats relevant to you. API Reference: Detailed technical reference for every feature. Use the sidebar to navigate through the sections, or search (CtrlK or CmdK) to quickly find a page. App Router and Pages Router Next.js has two different routers: App Router: The newer router that supports new React features like Server Components. Pages Router: The original router, still supported and being improved. At the top of the sidebar, youll notice a dropdown menu that allows you to switch between the App Router and the Pages Router docs. React version handling The App Router and Pages Router handle React versions differently: App Router: Uses React canary releases built-in, which include all the stable React 19 changes, as well as newer features being validated in frameworks, prior to a new React release. Pages Router: Uses the React version installed in your projects package.json. This approach ensures new React features work reliably in the App Router while",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.299493670463562
+          },
+          {
+            "content": "on specific use cases, choose whats relevant to you. API Reference: Detailed technical reference for every feature. Use the sidebar to navigate through the sections, or search (CtrlK or CmdK) to quickly find a page. App Router and Pages Router Next.js has two different routers: App Router: The newer router that supports new React features like Server Components. Pages Router: The original router, still supported and being improved. At the top of the sidebar, youll notice a dropdown menu that allows you to switch between the App Router and the Pages Router docs. React version handling The App Router and Pages Router handle React versions differently: App Router: Uses React canary releases built-in, which include all the stable React 19 changes, as well as newer features being validated in frameworks, prior to a new React release. Pages Router: Uses the React version installed in your projects package.json. This approach ensures new React features work reliably in the App Router while",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.299493670463562
+          },
+          {
+            "content": "on specific use cases, choose whats relevant to you. API Reference: Detailed technical reference for every feature. Use the sidebar to navigate through the sections, or search (CtrlK or CmdK) to quickly find a page. App Router and Pages Router Next.js has two different routers: App Router: The newer router that supports new React features like Server Components. Pages Router: The original router, still supported and being improved. At the top of the sidebar, youll notice a dropdown menu that allows you to switch between the App Router and the Pages Router docs. React version handling The App Router and Pages Router handle React versions differently: App Router: Uses React canary releases built-in, which include all the stable React 19 changes, as well as newer features being validated in frameworks, prior to a new React release. Pages Router: Uses the React version installed in your projects package.json. This approach ensures new React features work reliably in the App Router while",
+            "metadata": {
+              "chunk_id": "chunk_2_1754607712",
+              "chunk_index": 2,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.299493670463562
+          }
+        ],
+        "timestamp": 1756829879.0110989
+      }
+    ],
+    "created_at": 1756829879.012128,
+    "last_updated": 1756829879.012128,
+    "created_date": "2025-09-02 17:17:59"
+  }
+}
