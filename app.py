@@ -5,6 +5,8 @@ import json
 from typing import List, Dict, Optional
 import time
 from datetime import datetime
+import pyttsx3
+import threading
 
 # Add the current directory to Python path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -349,6 +351,51 @@ def ask_questions_tab():
         if st.button("➕ New Chat", use_container_width=True):
             create_new_chat_session()
         
+        # TTS Controls
+        st.markdown("### 🔊 Text-to-Speech")
+        
+        # Initialize TTS settings in session state
+        if 'tts_enabled' not in st.session_state:
+            st.session_state.tts_enabled = False
+        if 'tts_voice' not in st.session_state:
+            st.session_state.tts_voice = None
+        if 'tts_rate' not in st.session_state:
+            st.session_state.tts_rate = 150
+        if 'tts_volume' not in st.session_state:
+            st.session_state.tts_volume = 0.8
+        
+        # TTS Enable/Disable
+        tts_enabled = st.checkbox("Enable TTS", value=st.session_state.tts_enabled)
+        st.session_state.tts_enabled = tts_enabled
+        
+        if tts_enabled:
+            # Voice selection
+            voices = get_available_voices()
+            if voices:
+                voice_names = [f"{name} ({id})" for id, name in voices]
+                selected_voice_idx = 0
+                if st.session_state.tts_voice:
+                    try:
+                        selected_voice_idx = next(i for i, (id, name) in enumerate(voices) if id == st.session_state.tts_voice)
+                    except StopIteration:
+                        selected_voice_idx = 0
+                
+                selected_voice_name = st.selectbox("Voice", voice_names, index=selected_voice_idx)
+                st.session_state.tts_voice = voices[voice_names.index(selected_voice_name)][0]
+            
+            # Speech rate
+            rate = st.slider("Speech Rate", 50, 300, st.session_state.tts_rate, help="Words per minute")
+            st.session_state.tts_rate = rate
+            
+            # Volume
+            volume = st.slider("Volume", 0.0, 1.0, st.session_state.tts_volume, 0.1, help="Volume level")
+            st.session_state.tts_volume = volume
+            
+            # Test TTS button
+            if st.button("🔊 Test Voice", use_container_width=True):
+                test_text = "Hello! This is a test of the text-to-speech feature."
+                speak_text(test_text)
+        
         # List existing chat sessions
         if st.session_state.chat_sessions:
             st.markdown("**Previous Chats:**")
@@ -486,18 +533,24 @@ def display_chat_history(selected_domain):
         </div>
         ''', unsafe_allow_html=True)
         
-        # Bot answer
-        st.markdown(f'''
-        <div class="chat-message assistant-message">
-            <strong>🤖 Assistant:</strong><br>
-            {entry['answer']}
-            <div class="chat-metadata">
-                {get_confidence_emoji(entry['confidence'])} {entry['confidence'].title()} | 
-                🤖 {entry['model_used']} | 
-                📄 {entry['context_chunks']} chunks
+        # Bot answer with TTS button
+        col1, col2 = st.columns([4, 1])
+        with col1:
+            st.markdown(f'''
+            <div class="chat-message assistant-message">
+                <strong>🤖 Assistant:</strong><br>
+                {entry['answer']}
+                <div class="chat-metadata">
+                    {get_confidence_emoji(entry['confidence'])} {entry['confidence'].title()} | 
+                    🤖 {entry['model_used']} | 
+                    📄 {entry['context_chunks']} chunks
+                </div>
             </div>
-        </div>
-        ''', unsafe_allow_html=True)
+            ''', unsafe_allow_html=True)
+        with col2:
+            if st.session_state.get('tts_enabled', False):
+                if st.button("🔊", key=f"tts_{i}", help="Read this message aloud"):
+                    speak_text(entry['answer'])
         
         # Show context chunks if available and confidence is not high
         if entry['context_used'] and entry['confidence'] != 'high':
@@ -524,6 +577,75 @@ def get_confidence_emoji(confidence):
         'none': '⚪'
     }
     return confidence_emojis.get(confidence, '⚪')
+
+def initialize_tts_engine():
+    """Initialize the TTS engine with settings."""
+    try:
+        engine = pyttsx3.init()
+        
+        # Get available voices
+        voices = engine.getProperty('voices')
+        
+        # Set default voice (prefer female voice if available)
+        if voices:
+            for voice in voices:
+                if 'female' in voice.name.lower() or 'zira' in voice.name.lower():
+                    engine.setProperty('voice', voice.id)
+                    break
+            else:
+                engine.setProperty('voice', voices[0].id)
+        
+        # Set speech rate (words per minute)
+        engine.setProperty('rate', 150)
+        
+        # Set volume (0.0 to 1.0)
+        engine.setProperty('volume', 0.8)
+        
+        return engine
+    except Exception as e:
+        st.error(f"Error initializing TTS engine: {e}")
+        return None
+
+def speak_text(text, engine=None):
+    """Convert text to speech in a separate thread."""
+    def _speak():
+        try:
+            if engine is None:
+                tts_engine = initialize_tts_engine()
+                if tts_engine is None:
+                    return
+            else:
+                tts_engine = engine
+            
+            # Apply user settings if available
+            if hasattr(st.session_state, 'tts_voice') and st.session_state.tts_voice:
+                tts_engine.setProperty('voice', st.session_state.tts_voice)
+            if hasattr(st.session_state, 'tts_rate'):
+                tts_engine.setProperty('rate', st.session_state.tts_rate)
+            if hasattr(st.session_state, 'tts_volume'):
+                tts_engine.setProperty('volume', st.session_state.tts_volume)
+            
+            # Clean the text for better speech
+            clean_text = text.replace('*', '').replace('_', '').replace('#', '')
+            
+            tts_engine.say(clean_text)
+            tts_engine.runAndWait()
+        except Exception as e:
+            st.error(f"Error in text-to-speech: {e}")
+    
+    # Run TTS in a separate thread to avoid blocking the UI
+    thread = threading.Thread(target=_speak)
+    thread.daemon = True
+    thread.start()
+
+def get_available_voices():
+    """Get list of available TTS voices."""
+    try:
+        engine = pyttsx3.init()
+        voices = engine.getProperty('voices')
+        return [(voice.id, voice.name) for voice in voices] if voices else []
+    except Exception:
+        return []
 
 def get_chat_storage_path():
     """Get the path for storing chat sessions."""

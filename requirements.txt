@@ -10,4 +10,5 @@ nomic==2.0.8
 ollama==0.1.7
 python-dotenv==1.0.0
 streamlit==1.29.0
-tiktoken==0.5.2 
+tiktoken==0.5.2
+pyttsx3==2.90 
