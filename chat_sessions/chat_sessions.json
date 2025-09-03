@@ -180,10 +180,76 @@
           }
         ],
         "timestamp": 1756829879.0110989
+      },
+      {
+        "question": "hi",
+        "answer": "What's your question?",
+        "confidence": "medium",
+        "model_used": "llama3.2:3b",
+        "context_chunks": 5,
+        "context_used": [
+          {
+            "content": "# Functions: userAgent Next.js",
+            "metadata": {
+              "chunk_id": "chunk_652_1754607712",
+              "chunk_index": 652,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.46846390073401023
+          },
+          {
+            "content": "# Guides: Authentication Next.js",
+            "metadata": {
+              "chunk_id": "chunk_268_1754607712",
+              "chunk_index": 268,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.47475725412368774
+          },
+          {
+            "content": "# Functions: useReportWebVitals Next.js",
+            "metadata": {
+              "chunk_id": "chunk_323_1754607712",
+              "chunk_index": 323,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.48287928104400635
+          },
+          {
+            "content": "# Getting Started: Linking and Navigating Next.js",
+            "metadata": {
+              "scraped_pages": 20,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.48329198360443115
+          },
+          {
+            "content": "# Getting Started: Linking and Navigating Next.js",
+            "metadata": {
+              "chunk_id": "chunk_479_1754607712",
+              "chunk_index": 479,
+              "max_depth": 3,
+              "recursive": true,
+              "scraped_pages": 81,
+              "source_url": "https://nextjs.org/docs"
+            },
+            "distance": 0.48329198360443115
+          }
+        ],
+        "timestamp": 1756911455.101984
       }
     ],
-    "created_at": 1756829879.012128,
-    "last_updated": 1756829879.012128,
-    "created_date": "2025-09-02 17:17:59"
+    "created_at": 1756911455.10299,
+    "last_updated": 1756911455.10299,
+    "created_date": "2025-09-03 15:57:35"
   }
 }

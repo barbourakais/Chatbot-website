@@ -7,6 +7,9 @@ import time
 from datetime import datetime
 import pyttsx3
 import threading
+import numpy as np
+import cv2
+from real_wav2lip_lipsync import RealWav2LipEngine as Wav2LipEngine, RealWav2LipAvatarRenderer as Wav2LipAvatarRenderer, create_lipsync_avatar
 
 # Add the current directory to Python path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -15,6 +18,29 @@ from scraper import scrape_website_content, scrape_documentation_site
 from embeddings import process_and_store_content, EmbeddingManager
 from rag_pipeline import create_rag_pipeline
 from utils import extract_domain, validate_url, get_config, format_chunks_for_display
+
+def cleanup_old_lipsync_videos(keep_count=3):
+    """Clean up old lip-sync video files, keeping only the most recent ones."""
+    try:
+        import glob
+        import os
+        
+        # Find all lip-sync output files
+        lipsync_files = glob.glob("lipsync_output_*.mp4")
+        
+        if len(lipsync_files) > keep_count:
+            # Sort by modification time (newest first)
+            lipsync_files.sort(key=os.path.getmtime, reverse=True)
+            
+            # Remove old files
+            for old_file in lipsync_files[keep_count:]:
+                try:
+                    os.remove(old_file)
+                    print(f"🗑️ Cleaned up old lip-sync video: {old_file}")
+                except Exception as e:
+                    print(f"⚠️ Could not remove {old_file}: {e}")
+    except Exception as e:
+        print(f"⚠️ Error during cleanup: {e}")
 
 # Page configuration
 st.set_page_config(
@@ -351,18 +377,61 @@ def ask_questions_tab():
         if st.button("➕ New Chat", use_container_width=True):
             create_new_chat_session()
         
+        # List existing chat sessions
+        if st.session_state.chat_sessions:
+            st.markdown("**Previous Chats:**")
+            
+            # Sort sessions by last updated (most recent first)
+            sorted_sessions = sorted(
+                st.session_state.chat_sessions.items(), 
+                key=lambda x: x[1].get('last_updated', 0), 
+                reverse=True
+            )
+            
+            for session_id, session_data in sorted_sessions:
+                session_name = session_data.get('name', f"Chat {session_id[:8]}")
+                domain = session_data.get('domain', 'Unknown')
+                message_count = len(session_data.get('messages', []))
+                created_date = session_data.get('created_date', 'Unknown date')
+                
+                # Create a button for each session with better formatting
+                button_text = f"💬 {session_name}\n🌐 {domain}\n\n📅 {created_date}"
+                
+                if st.button(button_text, 
+                           key=f"session_{session_id}", 
+                           use_container_width=True):
+                    load_chat_session(session_id)
+        else:
+            st.info("No previous chats")
+        
         # TTS Controls
         st.markdown("### 🔊 Text-to-Speech")
         
         # Initialize TTS settings in session state
         if 'tts_enabled' not in st.session_state:
-            st.session_state.tts_enabled = False
+            st.session_state.tts_enabled = True
         if 'tts_voice' not in st.session_state:
             st.session_state.tts_voice = None
         if 'tts_rate' not in st.session_state:
             st.session_state.tts_rate = 150
         if 'tts_volume' not in st.session_state:
             st.session_state.tts_volume = 0.8
+        
+        # Initialize lip sync components
+        if 'lipsync_enabled' not in st.session_state:
+            st.session_state.lipsync_enabled = True
+        if 'lipsync_engine' not in st.session_state:
+            # Use the specified avatar image path
+            avatar_path = r"C:\Users\Kais\OneDrive\Bureau\RAG\final.png"
+            print(f"🔧 Initializing lip-sync engine with avatar: {avatar_path}")
+            st.session_state.lipsync_engine, st.session_state.avatar_renderer = create_lipsync_avatar(avatar_path)
+            print(f"✅ Lip-sync engine initialized: {hasattr(st.session_state, 'lipsync_engine')}")
+        else:
+            print(f"✅ Lip-sync engine already exists: {hasattr(st.session_state, 'lipsync_engine')}")
+        if 'avatar_speaking' not in st.session_state:
+            st.session_state.avatar_speaking = False
+        
+        # Wav2Lip lip sync engine is ready to use
         
         # TTS Enable/Disable
         tts_enabled = st.checkbox("Enable TTS", value=st.session_state.tts_enabled)
@@ -394,34 +463,68 @@ def ask_questions_tab():
             # Test TTS button
             if st.button("🔊 Test Voice", use_container_width=True):
                 test_text = "Hello! This is a test of the text-to-speech feature."
-                speak_text(test_text)
+                st.info("Testing TTS...")
+                speak_text(test_text, enable_lipsync=st.session_state.lipsync_enabled, 
+                          lipsync_engine=st.session_state.get('lipsync_engine'), 
+                          avatar_renderer=st.session_state.get('avatar_renderer'))
         
-        # List existing chat sessions
-        if st.session_state.chat_sessions:
-            st.markdown("**Previous Chats:**")
+        # Lip Sync Controls
+        st.markdown("### 🎭 Avatar Lip Sync")
+        
+        # Lip sync enable/disable
+        lipsync_enabled = st.checkbox("Enable Lip Sync", value=st.session_state.lipsync_enabled)
+        st.session_state.lipsync_enabled = lipsync_enabled
+        
+        if lipsync_enabled:
+            st.info("🎭 Avatar will lip sync with speech")
             
-            # Sort sessions by last updated (most recent first)
-            sorted_sessions = sorted(
-                st.session_state.chat_sessions.items(), 
-                key=lambda x: x[1].get('last_updated', 0), 
-                reverse=True
-            )
+            # Test lip sync button
+            if st.button("🎭 Test Lip Sync", use_container_width=True):
+                test_text = "Hello! This is a test of the Wav2Lip lip sync animation."
+                speak_text(test_text, enable_lipsync=True, 
+                          lipsync_engine=st.session_state.get('lipsync_engine'), 
+                          avatar_renderer=st.session_state.get('avatar_renderer'))
+                st.info("🎭 Wav2Lip lip sync test started!")
+                st.rerun()
             
-            for session_id, session_data in sorted_sessions:
-                session_name = session_data.get('name', f"Chat {session_id[:8]}")
-                domain = session_data.get('domain', 'Unknown')
-                message_count = len(session_data.get('messages', []))
-                created_date = session_data.get('created_date', 'Unknown date')
-                
-                # Create a button for each session with better formatting
-                button_text = f"💬 {session_name}\n🌐 {domain}\n\n📅 {created_date}"
-                
-                if st.button(button_text, 
-                           key=f"session_{session_id}", 
-                           use_container_width=True):
-                    load_chat_session(session_id)
-        else:
-            st.info("No previous chats")
+            # Refresh avatar display button
+            if st.button("🔄 Refresh Avatar", use_container_width=True):
+                st.rerun()
+            
+            # Debug info
+            if st.session_state.avatar_speaking:
+                st.success("✅ Avatar is speaking")
+            else:
+                st.info("💤 Avatar is ready")
+            
+            # Avatar display
+            avatar_placeholder = st.empty()
+            
+            if st.session_state.avatar_speaking:
+                # Show processing message
+                avatar_placeholder.info("🎬 Generating lip-sync video...")
+            elif hasattr(st.session_state, 'current_lipsync_video') and st.session_state.current_lipsync_video:
+                # Display the generated lip-sync video
+                if os.path.exists(st.session_state.current_lipsync_video):
+                    try:
+                        with open(st.session_state.current_lipsync_video, 'rb') as video_file:
+                            video_bytes = video_file.read()
+                        avatar_placeholder.video(video_bytes, caption="Avatar Speaking", format="video/mp4")
+                        print(f"✅ Displaying lip-sync video: {st.session_state.current_lipsync_video}")
+                    except Exception as e:
+                        print(f"❌ Error displaying video: {e}")
+                        # Fallback to static avatar
+                        avatar_frame = st.session_state.avatar_renderer.render_avatar_frame()
+                        avatar_placeholder.image(avatar_frame, caption="Avatar Ready", use_column_width=True)
+                else:
+                    print(f"❌ Video file not found: {st.session_state.current_lipsync_video}")
+                    # Fallback to static avatar
+                    avatar_frame = st.session_state.avatar_renderer.render_avatar_frame()
+                    avatar_placeholder.image(avatar_frame, caption="Avatar Ready", use_column_width=True)
+            else:
+                # Static avatar
+                avatar_frame = st.session_state.avatar_renderer.render_avatar_frame()
+                avatar_placeholder.image(avatar_frame, caption="Avatar Ready", use_column_width=True)
     
     with col2:
         # Domain selection
@@ -550,7 +653,9 @@ def display_chat_history(selected_domain):
         with col2:
             if st.session_state.get('tts_enabled', False):
                 if st.button("🔊", key=f"tts_{i}", help="Read this message aloud"):
-                    speak_text(entry['answer'])
+                    speak_text(entry['answer'], enable_lipsync=st.session_state.get('lipsync_enabled', False),
+                              lipsync_engine=st.session_state.get('lipsync_engine'), 
+                              avatar_renderer=st.session_state.get('avatar_renderer'))
         
         # Show context chunks if available and confidence is not high
         if entry['context_used'] and entry['confidence'] != 'high':
@@ -570,11 +675,11 @@ def display_chat_history(selected_domain):
 def get_confidence_emoji(confidence):
     """Get emoji for confidence level."""
     confidence_emojis = {
-        'high': '🟢',
-        'medium': '🟡', 
-        'low': '🔴',
-        'error': '❌',
-        'none': '⚪'
+                    'high': '🟢',
+                    'medium': '🟡', 
+                    'low': '🔴',
+                    'error': '❌',
+                    'none': '⚪'
     }
     return confidence_emojis.get(confidence, '⚪')
 
@@ -606,14 +711,19 @@ def initialize_tts_engine():
         st.error(f"Error initializing TTS engine: {e}")
         return None
 
-def speak_text(text, engine=None):
-    """Convert text to speech in a separate thread."""
+def speak_text(text, engine=None, enable_lipsync=False, lipsync_engine=None, avatar_renderer=None):
+    """Convert text to speech in a separate thread with optional lip sync."""
     def _speak():
         try:
+            print(f"🔊 Starting TTS for: {text[:50]}...")
+            
+            # Initialize TTS engine
             if engine is None:
                 tts_engine = initialize_tts_engine()
                 if tts_engine is None:
+                    print("❌ Failed to initialize TTS engine")
                     return
+                print("✅ TTS engine initialized")
             else:
                 tts_engine = engine
             
@@ -628,15 +738,105 @@ def speak_text(text, engine=None):
             # Clean the text for better speech
             clean_text = text.replace('*', '').replace('_', '').replace('#', '')
             
-            tts_engine.say(clean_text)
-            tts_engine.runAndWait()
+            print(f"🔍 Debug: enable_lipsync={enable_lipsync}, has_lipsync_engine={lipsync_engine is not None}")
+            if enable_lipsync and lipsync_engine is not None:
+                print("🎭 Starting Wav2Lip lip sync processing")
+                st.session_state.avatar_speaking = True
+                st.session_state.animation_start_time = time.time()
+                
+                # Save TTS to temporary audio file
+                import tempfile
+                import os
+                temp_audio = tempfile.mktemp(suffix='.wav')
+                
+                # Create a new TTS engine for file saving
+                file_tts_engine = pyttsx3.init()
+                if hasattr(st.session_state, 'tts_voice') and st.session_state.tts_voice:
+                    file_tts_engine.setProperty('voice', st.session_state.tts_voice)
+                if hasattr(st.session_state, 'tts_rate'):
+                    file_tts_engine.setProperty('rate', st.session_state.tts_rate)
+                if hasattr(st.session_state, 'tts_volume'):
+                    file_tts_engine.setProperty('volume', st.session_state.tts_volume)
+                
+                print(f"🎵 Saving TTS to: {temp_audio}")
+                file_tts_engine.save_to_file(clean_text, temp_audio)
+                file_tts_engine.runAndWait()
+                
+                # Check if audio file was created
+                if os.path.exists(temp_audio) and os.path.getsize(temp_audio) > 0:
+                    print(f"✅ Audio file created: {os.path.getsize(temp_audio)} bytes")
+                    
+                    # Start TTS audio playback immediately
+                    print("🔊 Starting TTS audio playback...")
+                    tts_engine.say(clean_text)
+                    
+                    # Start TTS completion in a separate thread so it doesn't block video generation
+                    def complete_tts():
+                        tts_engine.runAndWait()
+                        print("✅ TTS audio completed")
+                    
+                    tts_thread = threading.Thread(target=complete_tts)
+                    tts_thread.daemon = True
+                    tts_thread.start()
+                    
+                    # Process with Wav2Lip in parallel
+                    if avatar_renderer and avatar_renderer.avatar_image_path:
+                        avatar_path = avatar_renderer.avatar_image_path
+                        # Save video to project directory with timestamp
+                        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                        output_video = f"lipsync_output_{timestamp}.mp4"
+                        
+                        print("🎬 Generating lip-sync video in parallel...")
+                        print(f"   Avatar: {avatar_path}")
+                        print(f"   Audio: {temp_audio}")
+                        print(f"   Output: {output_video}")
+                        
+                        result_video = lipsync_engine.process_audio_for_lipsync(
+                            temp_audio, avatar_path, output_video
+                        )
+                        
+                        if result_video and os.path.exists(result_video):
+                            st.session_state.current_lipsync_video = result_video
+                            print(f"✅ Lip-sync video generated: {result_video}")
+                            print(f"   Video size: {os.path.getsize(result_video)} bytes")
+                            
+                            # Clean up old lip-sync videos (keep only the 3 most recent)
+                            cleanup_old_lipsync_videos()
+                            
+                            # Force refresh the display
+                            st.rerun()
+                else:
+                    print("❌ Avatar renderer or avatar path not found")
+            else:
+                print("❌ Failed to create audio file")
+                print(f"   File exists: {os.path.exists(temp_audio)}")
+                print(f"   File size: {os.path.getsize(temp_audio) if os.path.exists(temp_audio) else 'N/A'}")
+                
+                # Clean up temp audio file
+                if os.path.exists(temp_audio):
+                    os.remove(temp_audio)
+                
+                st.session_state.avatar_speaking = False
+                # Regular TTS without lip sync
+                print("🗣️ Speaking text (no lip-sync)...")
+                print(f"🔍 Debug: enable_lipsync={enable_lipsync}, has_lipsync_engine={lipsync_engine is not None}")
+                tts_engine.say(clean_text)
+                tts_engine.runAndWait()
+                print("✅ TTS completed")
+        
         except Exception as e:
-            st.error(f"Error in text-to-speech: {e}")
+            print(f"❌ Error in text-to-speech: {e}")
+            # Reset avatar state on error
+            if hasattr(st.session_state, 'avatar_speaking'):
+                st.session_state.avatar_speaking = False
     
     # Run TTS in a separate thread to avoid blocking the UI
-    thread = threading.Thread(target=_speak)
-    thread.daemon = True
-    thread.start()
+    try:
+        thread = threading.Thread(target=_speak)
+        thread.daemon = True
+        thread.start()
+    except Exception as e:
+        print(f"❌ Error starting TTS thread: {e}")
 
 def get_available_voices():
     """Get list of available TTS voices."""
@@ -646,6 +846,8 @@ def get_available_voices():
         return [(voice.id, voice.name) for voice in voices] if voices else []
     except Exception:
         return []
+
+
 
 def get_chat_storage_path():
     """Get the path for storing chat sessions."""
